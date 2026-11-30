@@ -101,7 +101,7 @@ function initialize_database(PDO $pdo, array $config): void
 {
     // Keep table creation and housekeeping off the usual product request path.
     // Bump this version whenever the schema below changes.
-    $schemaVersion = 'php-20261030-visitors-v1';
+    $schemaVersion = 'php-20261130-aliexpress-drafts-v1';
     try {
         $check = $pdo->prepare('SELECT `value`, updated_at FROM settings WHERE `key` = ?');
         $check->execute(['php_schema_version']);
@@ -127,6 +127,7 @@ function initialize_database(PDO $pdo, array $config): void
         "CREATE TABLE IF NOT EXISTS gateway_test_charges (request_id CHAR(36) PRIMARY KEY, admin_id BIGINT UNSIGNED NOT NULL, transaction_id VARCHAR(120) NULL UNIQUE, external_ref VARCHAR(120) NOT NULL UNIQUE, amount BIGINT NOT NULL, status VARCHAR(30) NOT NULL, payload_hash CHAR(64) NOT NULL, payment_json LONGTEXT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS api_rate_limits (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, bucket_key CHAR(64) NOT NULL, happened_at BIGINT NOT NULL, INDEX idx_rate_bucket (bucket_key, happened_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     ];
+    $schema[] = "CREATE TABLE IF NOT EXISTS aliexpress_product_drafts (id CHAR(36) PRIMARY KEY, product_json LONGTEXT NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, INDEX idx_ali_drafts_updated (updated_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     $schema[] = "CREATE TABLE IF NOT EXISTS visitor_sessions (session_id CHAR(36) PRIMARY KEY,first_seen BIGINT NOT NULL,last_seen BIGINT NOT NULL,ip_address VARCHAR(45) NOT NULL,platform VARCHAR(30) NOT NULL,browser VARCHAR(30) NOT NULL,device VARCHAR(30) NOT NULL,page_path VARCHAR(240) NOT NULL,source VARCHAR(180) NOT NULL,event_name VARCHAR(40) NOT NULL,product_id VARCHAR(120) NOT NULL,location VARCHAR(250) NOT NULL,INDEX idx_visitors_seen(last_seen),INDEX idx_visitors_ip(ip_address)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     $schema[] = "CREATE TABLE IF NOT EXISTS visitor_ip_blocks (ip_address VARCHAR(45) PRIMARY KEY,created_at BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     foreach ($schema as $statement) {
@@ -845,6 +846,94 @@ function route_request(): void
     if ($method === 'GET' && $path === '/api/admin/products') {
         require_admin(false, ['owner']);
         respond(200, ['products' => product_report()]);
+    }
+    if ($path === '/api/admin/aliexpress-drafts' && $method === 'GET') {
+        require_admin(false, ['owner']);
+        $rows = $pdo->query('SELECT id,product_json,created_at,updated_at FROM aliexpress_product_drafts ORDER BY updated_at DESC LIMIT 200')->fetchAll();
+        $drafts = array_map(static function (array $row): array {
+            $product = json_decode((string)$row['product_json'], true);
+            return ['id' => $row['id'], 'product' => is_array($product) ? $product : [], 'createdAt' => (int)$row['created_at'], 'updatedAt' => (int)$row['updated_at']];
+        }, $rows);
+        respond(200, ['drafts' => $drafts]);
+    }
+    if ($path === '/api/admin/aliexpress-drafts' && $method === 'POST') {
+        $session = require_admin(true, ['owner']);
+        $data = json_body(32768);
+        $name = required_text($data['name'] ?? null, 'nome do produto', 200);
+        $category = required_text($data['category'] ?? null, 'categoria', 100);
+        $description = required_text($data['description'] ?? null, 'descrição', 3000);
+        $sourceUrl = required_text($data['sourceUrl'] ?? null, 'link do produto AliExpress', 1000);
+        $sourceParts = parse_url($sourceUrl);
+        $sourceHost = strtolower((string)($sourceParts['host'] ?? ''));
+        if (!filter_var($sourceUrl, FILTER_VALIDATE_URL) || ($sourceParts['scheme'] ?? '') !== 'https'
+            || !($sourceHost === 'aliexpress.com' || str_ends_with($sourceHost, '.aliexpress.com'))
+            || isset($sourceParts['user']) || isset($sourceParts['pass'])) {
+            throw new InvalidArgumentException('Use o link HTTPS do produto em aliexpress.com.');
+        }
+        $image = trim((string)($data['image'] ?? ''));
+        if ($image !== '' && (!filter_var($image, FILTER_VALIDATE_URL) || parse_url($image, PHP_URL_SCHEME) !== 'https')) {
+            throw new InvalidArgumentException('A foto precisa usar uma URL HTTPS válida.');
+        }
+        $cost = filter_var($data['cost'] ?? null, FILTER_VALIDATE_FLOAT);
+        $price = filter_var($data['price'] ?? null, FILTER_VALIDATE_FLOAT);
+        $stock = filter_var($data['stock'] ?? null, FILTER_VALIDATE_INT);
+        if ($cost === false || $cost < 0 || $cost > 1000000 || $price === false || $price <= 0 || $price > 1000000
+            || $stock === false || $stock < 0 || $stock > 1000000) {
+            throw new InvalidArgumentException('Confira custo, preço de venda e estoque.');
+        }
+        $id = bin2hex(random_bytes(16));
+        $product = ['name' => $name, 'category' => $category, 'description' => $description, 'sourceUrl' => $sourceUrl,
+            'cost' => round((float)$cost, 2), 'price' => round((float)$price, 2), 'stock' => (int)$stock, 'image' => $image];
+        $insert = $pdo->prepare('INSERT INTO aliexpress_product_drafts(id,product_json,created_at,updated_at) VALUES(?,?,?,?)');
+        $insert->execute([$id, json_encode($product, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), time(), time()]);
+        audit((int)$session['admin_id'], 'aliexpress_draft_created', 'aliexpress_draft', $id);
+        respond(201, ['success' => true, 'id' => $id, 'product' => $product]);
+    }
+    if (preg_match('#^/api/admin/aliexpress-drafts/([a-f0-9]{32})$#', $path, $match) && $method === 'DELETE') {
+        $session = require_admin(true, ['owner']);
+        $delete = $pdo->prepare('DELETE FROM aliexpress_product_drafts WHERE id=?');
+        $delete->execute([$match[1]]);
+        if (!$delete->rowCount()) respond(404, ['error' => 'Rascunho não encontrado.']);
+        audit((int)$session['admin_id'], 'aliexpress_draft_deleted', 'aliexpress_draft', $match[1]);
+        respond(200, ['success' => true]);
+    }
+    if (preg_match('#^/api/admin/aliexpress-drafts/([a-f0-9]{32})/publish$#', $path, $match) && $method === 'POST') {
+        $session = require_admin(true, ['owner']);
+        $pdo->beginTransaction();
+        try {
+            $draftQuery = $pdo->prepare('SELECT product_json FROM aliexpress_product_drafts WHERE id=? FOR UPDATE');
+            $draftQuery->execute([$match[1]]);
+            $draft = json_decode((string)$draftQuery->fetchColumn(), true);
+            if (!is_array($draft)) {
+                $pdo->rollBack();
+                respond(404, ['error' => 'Rascunho não encontrado.']);
+            }
+            $currentQuery = $pdo->prepare('SELECT `value` FROM settings WHERE `key`=? FOR UPDATE');
+            $currentQuery->execute(['store']);
+            $storeText = $currentQuery->fetchColumn();
+            $store = $storeText === false ? null : json_decode((string)$storeText, true);
+            if (!is_array($store) || !is_array($store['produtos'] ?? null)) {
+                throw new RuntimeException('Sincronize o catálogo da loja antes de publicar produtos.');
+            }
+            if (count($store['produtos']) >= 500) throw new InvalidArgumentException('O catálogo atingiu o limite de 500 produtos.');
+            $productId = 'ali' . substr($match[1], 0, 12);
+            $store['categorias'] = is_array($store['categorias'] ?? null) ? $store['categorias'] : [];
+            if (!in_array($draft['category'], $store['categorias'], true)) $store['categorias'][] = $draft['category'];
+            $store['produtos'][] = ['id' => $productId, 'nome' => $draft['name'], 'categoria' => $draft['category'],
+                'preco' => (float)$draft['price'], 'antigo' => 0, 'estoque' => (int)$draft['stock'], 'destaque' => false,
+                'imagem' => $draft['image'] ?: 'imagens/produtos/oculos-inteligentes.svg', 'imagens' => [], 'descricao' => $draft['description'],
+                'origem' => 'AliExpress', 'urlFornecedor' => $draft['sourceUrl'], 'custoFornecedor' => (float)$draft['cost']];
+            $save = $pdo->prepare('UPDATE settings SET `value`=?,updated_at=? WHERE `key`=?');
+            $save->execute([json_encode(safe_store($store), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), time(), 'store']);
+            $remove = $pdo->prepare('DELETE FROM aliexpress_product_drafts WHERE id=?');
+            $remove->execute([$match[1]]);
+            audit((int)$session['admin_id'], 'aliexpress_draft_published', 'product', $productId);
+            $pdo->commit();
+            respond(200, ['success' => true, 'store' => safe_store($store), 'productId' => $productId]);
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $error;
+        }
     }
     if ($method === 'GET' && $path === '/api/admin/accounts') {
         require_admin(false, ['owner']);
