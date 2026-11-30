@@ -198,3 +198,14 @@ body { background: #0b0b0d; color: #eee; }
 .dashboard-clear-all { margin-left:auto; padding:5px 8px; border:1px solid #34343a; border-radius:5px; background:transparent; color:#aaa; font:inherit; font-size:11px; cursor:pointer; }
 .dashboard-clear-all:hover { color:#fff; border-color:#777; }
 .dashboard-clear-all:disabled { opacity:.5; cursor:wait; }
+.ali-draft-form { padding: 16px; border: 1px solid #383838; border-radius: 9px; background: #151515; }
+.ali-draft-form label { display: block; color: #ddd; font-size: 13px; font-weight: 700; }
+.ali-draft-form .grid2 { gap: 0 14px; }
+.ali-draft-form #aliDraftStatus { margin-left: 12px; color: #ccc; font-size: 13px; }
+.ali-draft-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px; margin: 10px 0; border: 1px solid #383838; border-radius: 8px; background: #161616; }
+.ali-draft-card p { margin: 6px 0; font-size: 13px; }
+.ali-draft-card a { color: #e7c65b; overflow-wrap: anywhere; }
+.ali-draft-card .acoes { flex: 0 0 auto; }
+.ali-draft-card .btn:disabled, .ali-draft-form .btn:disabled { opacity: .55; cursor: wait; }
+.admin-editor-section { scroll-margin-top: 80px; }
+@media(max-width:720px) { .ali-draft-card { align-items:flex-start; flex-direction:column; } }
