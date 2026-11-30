@@ -188,6 +188,19 @@ function renderPainel() {
 
       </section>
       <section class="admin-editor-section">
+      <h2 id="admin-aliexpress">Importar produtos do AliExpress</h2>
+      <p class="aviso">Cadastre os dados manualmente para revisão. Estes rascunhos ficam privados no painel e não aparecem na loja até você publicar. Esta versão não consulta a API do AliExpress, não atualiza estoque e não envia pedidos ao fornecedor.</p>
+      <form id="aliexpressDraftForm" class="ali-draft-form">
+        <label>Link do produto no AliExpress<input name="sourceUrl" type="url" required placeholder="https://www.aliexpress.com/item/..."></label>
+        <div class="grid2"><label>Nome para sua loja<input name="name" required maxlength="200"></label><label>Categoria<select name="category" required>${estado.categorias.filter((c) => c !== "Todos").map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label></div>
+        <div class="grid2"><label>Custo unitário do fornecedor (R$)<input name="cost" type="number" min="0" max="1000000" step="0.01" required></label><label>Preço de venda (R$)<input name="price" type="number" min="0.01" max="1000000" step="0.01" required></label></div>
+        <div class="grid2"><label>Estoque que você confirmou<input name="stock" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Foto principal (URL HTTPS, opcional)<input name="image" type="url" placeholder="https://..."></label></div>
+        <label>Descrição para a loja<textarea name="description" required maxlength="3000" rows="4"></textarea></label>
+        <button class="btn btn-ouro" type="submit">Salvar como rascunho</button><span id="aliDraftStatus" role="status"></span>
+      </form>
+      <h3>Rascunhos aguardando revisão</h3><div id="aliexpressDraftList" aria-live="polite"><p>Carregando rascunhos...</p></div>
+      </section>
+      <section class="admin-editor-section">
       <div class="products-heading" id="admin-products">
         <div>
           <h2>Catálogo de produtos</h2>
@@ -211,6 +224,8 @@ function renderPainel() {
   if (adminRole !== "owner") document.querySelectorAll("[data-owner-only]").forEach((element) => { element.hidden = true; });
   else {
     carregarContasAdmin();
+    carregarRascunhosAliExpress();
+    document.getElementById("aliexpressDraftForm").addEventListener("submit", salvarRascunhoAliExpress);
     document.getElementById("createAnalyst").onclick = criarContaAnalista;
   }
   document.getElementById("sairAdmin").onclick = async () => {
@@ -305,6 +320,72 @@ function renderPainel() {
     document.getElementById("adminSaveHint").textContent = "Gateway ativado no servidor";
   });
   
+}
+
+async function carregarRascunhosAliExpress() {
+  const target = document.getElementById("aliexpressDraftList");
+  if (!target) return;
+  try {
+    const response = await fetch("/api/admin/aliexpress-drafts", { cache: "no-store" });
+    const result = await lerRespostaApi(response);
+    if (!response.ok) throw new Error(result.error || "Não foi possível carregar os rascunhos.");
+    const drafts = result.drafts || [];
+    target.innerHTML = drafts.length ? drafts.map(({ id, product }) => {
+      const profit = Number(product.price) - Number(product.cost);
+      const margin = Number(product.price) > 0 ? profit / Number(product.price) * 100 : 0;
+      return `<article class="ali-draft-card"><div><strong>${esc(product.name)}</strong><p>${esc(product.category)} · Custo ${dinheiroAdmin(Math.round(Number(product.cost) * 100))} · Venda ${dinheiroAdmin(Math.round(Number(product.price) * 100))} · Diferença bruta ${dinheiroAdmin(Math.round(profit * 100))} (${margin.toFixed(1)}%) · Estoque informado: ${Number(product.stock)}</p><a href="${esc(product.sourceUrl)}" target="_blank" rel="noopener noreferrer">Abrir produto no AliExpress</a></div><div class="acoes"><button class="btn btn-verde" type="button" data-ali-publish="${id}">Publicar na loja</button><button class="btn btn-ghost" type="button" data-ali-delete="${id}">Excluir rascunho</button></div></article>`;
+    }).join("") : "<p>Nenhum rascunho. Os produtos só entram no catálogo depois da revisão e publicação.</p>";
+    target.querySelectorAll("[data-ali-publish]").forEach((button) => button.addEventListener("click", () => publicarRascunhoAliExpress(button.dataset.aliPublish, button)));
+    target.querySelectorAll("[data-ali-delete]").forEach((button) => button.addEventListener("click", () => excluirRascunhoAliExpress(button.dataset.aliDelete, button)));
+  } catch (error) { target.innerHTML = `<p>${esc(error.message)}</p>`; }
+}
+
+async function salvarRascunhoAliExpress(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.getElementById("aliDraftStatus");
+  const fields = Object.fromEntries(new FormData(form));
+  fields.cost = Number(fields.cost);
+  fields.price = Number(fields.price);
+  fields.stock = Number(fields.stock);
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  status.textContent = "Salvando rascunho...";
+  try {
+    const response = await fetch("/api/admin/aliexpress-drafts", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": adminCsrfToken }, body: JSON.stringify(fields) });
+    const result = await lerRespostaApi(response);
+    if (!response.ok) throw new Error(result.error || "Não foi possível salvar o rascunho.");
+    form.reset();
+    status.textContent = "Rascunho salvo. Ele ainda não aparece na loja.";
+    await carregarRascunhosAliExpress();
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+}
+
+async function publicarRascunhoAliExpress(id, button) {
+  if (!confirm("Publicar este produto no catálogo da loja? Confira antes preço, fotos, variações e estoque.")) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/admin/aliexpress-drafts/${encodeURIComponent(id)}/publish`, { method: "POST", headers: { "X-CSRF-Token": adminCsrfToken } });
+    const result = await lerRespostaApi(response);
+    if (!response.ok) throw new Error(result.error || "Não foi possível publicar o produto.");
+    estado = result.store;
+    salvar();
+    renderProdutos();
+    await carregarRascunhosAliExpress();
+    alert("Produto publicado no catálogo. Confira a loja e confirme disponibilidade e prazo antes de aceitar pedidos.");
+  } catch (error) { alert(error.message); button.disabled = false; }
+}
+
+async function excluirRascunhoAliExpress(id, button) {
+  if (!confirm("Excluir este rascunho?")) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/admin/aliexpress-drafts/${encodeURIComponent(id)}`, { method: "DELETE", headers: { "X-CSRF-Token": adminCsrfToken } });
+    const result = await lerRespostaApi(response);
+    if (!response.ok) throw new Error(result.error || "Não foi possível excluir o rascunho.");
+    await carregarRascunhosAliExpress();
+  } catch (error) { alert(error.message); button.disabled = false; }
 }
 
 function lerCamposLoja() {
