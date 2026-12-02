@@ -490,6 +490,28 @@ window.LOJA_PADRAO = {
   ]
 };
 
+window.LOJA_PADRAO.produtos.push({
+  id: "aliexpress-1005010051403075",
+  sku: "AE-1005010051403075",
+  nome: "Armação Vintage Quadrada Sand Grey com Filtro de Luz Azul",
+  categoria: "Outros óculos de grau",
+  preco: 123.99,
+  precoPromocional: 123.99,
+  precoPix: 111.59,
+  aplicarDescontoPix: true,
+  antigo: 0,
+  estoque: 16,
+  destaque: false,
+  imagem: "imagens/produtos/oculos-inteligentes.svg",
+  imagens: [],
+  corArmacao: "Sand grey",
+  lente: "Transparente com filtro de luz azul",
+  origem: "AliExpress",
+  custoFornecedor: 24.79,
+  paginaOrigem: "https://pt.aliexpress.com/item/1005010051403075.html",
+  descricao: "Armação quadrada vintage ultraleve, cor sand grey, com lentes transparentes e filtro de luz azul. A foto ilustrativa pode ser substituída e outras fotos adicionadas no painel de produtos."
+});
+
 if (Array.isArray(window.PRODUTOS_COLISEU)) {
   window.LOJA_PADRAO.produtos.push(...window.PRODUTOS_COLISEU.map((produto) => structuredClone(produto)));
 }
