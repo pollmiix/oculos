@@ -25,7 +25,14 @@
     const privacy = document.getElementById("admin-privacy");
     const editor = shell.querySelector(".admin-editor");
     const accounts = editor.querySelector(".admin-privacy");
-    const [settings, payments, catalog] = editor.querySelectorAll(".admin-editor-section");
+    const settings = editor.querySelector("#admin-settings-section");
+    const payments = editor.querySelector("#admin-payments-section");
+    const aliexpress = editor.querySelector("#admin-aliexpress-section");
+    const catalog = editor.querySelector("#admin-catalog-section");
+    if (!settings || !payments || !aliexpress || !catalog) {
+      throw new Error("NÃ£o foi possÃ­vel organizar as seÃ§Ãµes do catÃ¡logo no painel.");
+    }
+    catalog.prepend(aliexpress);
     const save = document.getElementById("salvarTudo");
     const logout = document.getElementById("sairAdmin");
     const reset = document.getElementById("resetar");

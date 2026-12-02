@@ -110,7 +110,7 @@ function renderPainel() {
       <section id="admin-privacy" class="admin-privacy"><h2>Privacidade e seguran&#231;a</h2><p>O painel registra opera&#231;&#245;es administrativas, protege rotas por sess&#227;o e CSRF e restringe os IPs da lista de visitas ao propriet&#225;rio. Analytics s&#243; &#233; enviado ap&#243;s consentimento; eventos pseud&#244;nimos s&#227;o removidos conforme a reten&#231;&#227;o do servidor.</p><p>Contatos e endere&#231;os de entrega s&#227;o usados para processar pedidos e ficam dispon&#237;veis apenas a administradores autenticados.</p></section>
       <div class="admin-editor" data-owner-only>
       <section class="admin-privacy"><h2>Contas de an&#225;lise</h2><p>Estas contas acessam o resumo e os relat&#243;rios de visitantes. N&#227;o podem consultar pedidos, clientes ou configura&#231;&#245;es da loja.</p><div class="admin-account-form"><label>Usu&#225;rio<input id="newAdminUsername" autocomplete="off" minlength="3" maxlength="50"></label><label>Senha tempor&#225;ria (m&#237;nimo 12 caracteres)<input id="newAdminPassword" type="password" autocomplete="new-password" minlength="12"></label><button class="btn btn-ghost" id="createAnalyst" type="button">Criar conta de an&#225;lise</button></div><div id="adminAccountsList"></div></section>
-      <section class="admin-editor-section">
+      <section class="admin-editor-section" id="admin-settings-section">
       <h2 id="admin-settings">Identidade e fotos da loja</h2>
       <div class="grid2">
         <div>
@@ -136,7 +136,7 @@ function renderPainel() {
       </div>
 
       </section>
-      <section class="admin-editor-section">
+      <section class="admin-editor-section" id="admin-payments-section">
       <h2>Forma de pagamento do site</h2>
       <p>Escolha como quer receber. PIX pode gerar QR Code no checkout. Gateway só deve ser ativado depois de configurar a integração segura no servidor.</p>
       <div class="payment-method-options" role="radiogroup" aria-label="Forma de pagamento">
@@ -188,7 +188,7 @@ function renderPainel() {
       </div>
 
       </section>
-      <section class="admin-editor-section">
+      <section class="admin-editor-section" id="admin-aliexpress-section">
       <h2 id="admin-aliexpress">Importar produtos do AliExpress</h2>
       <p class="aviso">Cadastre os dados manualmente para revisão. Estes rascunhos ficam privados no painel e não aparecem na loja até você publicar. Esta versão não consulta a API do AliExpress, não atualiza estoque e não envia pedidos ao fornecedor.</p>
       <form id="aliexpressDraftForm" class="ali-draft-form">
@@ -201,7 +201,7 @@ function renderPainel() {
       </form>
       <h3>Rascunhos aguardando revisão</h3><div id="aliexpressDraftList" aria-live="polite"><p>Carregando rascunhos...</p></div>
       </section>
-      <section class="admin-editor-section">
+      <section class="admin-editor-section" id="admin-catalog-section">
       <div class="products-heading" id="admin-products">
         <div>
           <h2>Catálogo de produtos</h2>
@@ -478,6 +478,10 @@ function gerarPixPreview() {
 
 function renderProdutos() {
   const box = document.getElementById("listaProdutos");
+  if (!box) {
+    console.error("O painel não encontrou o contêiner da lista de produtos.");
+    return;
+  }
   atualizarContagemProdutos();
   const search = document.getElementById("productSearch");
   const categoryFilter = document.getElementById("productCategoryFilter");

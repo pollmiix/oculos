@@ -22,9 +22,9 @@ header('Content-Type: text/html; charset=utf-8');
   <script src="js/config.js?v=20261202produto-ali"></script>
   <script src="js/pix.js"></script>
   <script src="js/admin-visitors.js?v=20261030fixes"></script>
-  <script src="js/admin-layout.js?v=20261122clear"></script>
+  <script src="js/admin-layout.js?v=20261202catalog-sections"></script>
   <script src="js/gateway-admin.js?v=20261122clear"></script>
   <script src="js/gateway-test.js?v=20261122pingupag"></script>
-  <script src="js/admin.js?v=20261130aliimport"></script>
+  <script src="js/admin.js?v=20261202catalog-sections"></script>
 </body>
 </html>
