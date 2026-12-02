@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title description">
+  <title id="title">Foto da armação Sand Grey pendente</title>
+  <desc id="description">Imagem provisória ilustrativa. Adicione as fotos reais pelo painel do produto.</desc>
+  <rect width="640" height="480" rx="28" fill="#f3f1ef"/>
+  <g fill="#c9c5c2" fill-opacity=".34" stroke="#87827f" stroke-width="15" stroke-linejoin="round">
+    <path d="M91 182h190l18 19-14 92c-4 27-25 46-53 46h-72c-28 0-49-19-54-46l-20-91z"/>
+    <path d="M359 201l18-19h190l5 20-20 91c-5 27-26 46-54 46h-72c-28 0-49-19-53-46z"/>
+  </g>
+  <path d="M294 211c8-15 18-22 26-22s18 7 26 22" fill="none" stroke="#87827f" stroke-width="14" stroke-linecap="round"/>
+  <path d="M91 184l-39-19m497 19 39-19" fill="none" stroke="#87827f" stroke-width="13" stroke-linecap="round"/>
+  <rect x="133" y="380" width="374" height="52" rx="26" fill="#fff"/>
+  <text x="320" y="413" fill="#514d4a" font-family="Arial, sans-serif" font-size="20" text-anchor="middle">Adicione as fotos reais pelo painel</text>
+</svg>

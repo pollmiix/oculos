@@ -502,7 +502,7 @@ window.LOJA_PADRAO.produtos.push({
   antigo: 0,
   estoque: 16,
   destaque: false,
-  imagem: "imagens/produtos/oculos-inteligentes.svg",
+  imagem: "imagens/produtos/armacao-sand-grey-pendente.svg",
   imagens: [],
   corArmacao: "Sand grey",
   lente: "Transparente com filtro de luz azul",
